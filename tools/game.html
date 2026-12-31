@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:dark;--teal:#0c3b40;--deep:#08282c;--sand:#f6dfb4;--hot:#ff6a2b;--ink:#fff8ea}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;overflow:hidden;background:#d9a066;color:var(--ink);font:600 17px/1.35 "Saira Condensed","Arial Narrow",sans-serif}
+html,body{touch-action:manipulation;height:100%;margin:0;overflow:hidden;background:#d9a066;color:var(--ink);font:600 17px/1.35 "Saira Condensed","Arial Narrow",sans-serif}
 body{user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 #view,#hud,#hud *{touch-action:none}
 canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -675,8 +675,10 @@ const lift=e=>{if(stick?.id===e.pointerId){stick=null;show('stick',false)}if(lk?
 for(const b of document.querySelectorAll('#touch button')){const k=b.dataset.k;b.style.pointerEvents='auto';b.addEventListener('pointerdown',e=>{e.preventDefault();if(k!=='aim')keys[k]=true;if(k==='fire')keys.tap=true;press(k);if(k==='fire'&&!lk)lk={id:e.pointerId,x:e.clientX,y:e.clientY}});for(const n of['pointerup','pointercancel'])b.addEventListener(n,()=>{if(k!=='aim')keys[k]=false})}
 // iPhones zoom the page on a double tap or pinch. Cancel that at the touch level; the buy menu and main menu keep their taps and scrolling.
 for(const n of['touchstart','touchmove','touchend'])document.addEventListener(n,e=>{if(e.cancelable&&(e.touches.length>1||!e.target.closest?.('#menu,#buy')))e.preventDefault()},{passive:false});
+// If Safari zooms anyway, restating the viewport puts the page back to normal size
+window.visualViewport?.addEventListener('resize',()=>{if(visualViewport.scale<1.02||!playing())return;const m=document.querySelector('meta[name=viewport]'),c=m.content;m.content=c+',minimum-scale=1';setTimeout(()=>m.content=c,60)});
 for(const n of['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(n,e=>e.preventDefault(),{passive:false});
-if(touch){$('bnote').textContent='Tap an item to buy it. Tap Buy to close.';$('keys').innerHTML='<dt>Left side</dt><dd>Drag to move</dd><dt>Right side</dt><dd>Drag to aim</dd><dt>Fire</dt><dd>Hold, drag to track</dd><dt>Use</dt><dd>Plant or defuse</dd>'}
+if(touch){$('bnote').textContent='Tap an item to buy it. Tap Buy to close.';$('keys').innerHTML='<dt>Left side</dt><dd>Drag to move</dd><dt>Right side</dt><dd>Drag to aim</dd><dt>Fire</dt><dd>Hold to keep firing</dd><dt>Use</dt><dd>Plant or defuse</dd>'}
 
 /* ---------- Simulation ---------- */
 let fired=false;
@@ -698,7 +700,7 @@ function updPlayer(dt){
   P.ads=clamp(P.ads+(aim?dt:-dt)/(w.scope?.2:.14),0,1);P.scoped=!!w.scope&&P.ads>.95;
   if(P.rl>0&&(P.rl-=dt)<=0){const A=P.ammo[P.cur],n=Math.min(WEAP[P.cur].mag-A.mag,A.res);A.mag+=n;A.res-=n}
   const trig=keys.fire||keys.tap;keys.tap=false;if(!keys.fire)fired=false;   // tap keeps clicks shorter than one frame
-  if(trig&&!frozen&&!G.buy&&P.cd<=0&&P.rl<=0&&!P.draw&&(w.auto||!fired)){fired=true;shoot()}
+  if(trig&&!frozen&&!G.buy&&P.cd<=0&&P.rl<=0&&!P.draw&&(w.auto||!fired||touch&&P.cur!=='nade')){fired=true;shoot()}
   if(keys.fire&&G.buy&&G.state==='live')G.buy=false;
   // planting
   const site=siteHere(),def=G.mode==='defend',can=G.state==='live'&&P.ground&&P.p.y<.1&&(def?G.bomb&&P.p.distanceTo(G.bomb.p)<2.2:G.mode==='bomb'&&site&&!G.bomb);

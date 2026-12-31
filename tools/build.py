@@ -1,4 +1,5 @@
 """Build the offline app from tools/game.html. Run from anywhere: python3 tools/build.py"""
+VERSION = 6  # shown under the Play button; raise it with every release
 import hashlib, json, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 s = (root / 'tools/game.html').read_text()
@@ -28,12 +29,17 @@ swap('</body>', '''<script>
 { // Keep a copy of the game on the device so it opens without a connection
 const note=t=>document.getElementById('saved').textContent=t;
 if('serviceWorker' in navigator){
+  let had=!!navigator.serviceWorker.controller;   // a new version arrived: show it at once unless a match is running
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&window.sandline?.G.state==='menu')location.reload();had=true});
   if(!navigator.serviceWorker.controller)note('Saving for offline play');
-  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>note('Saved. You can play offline.')).catch(()=>note(navigator.serviceWorker.controller?'Saved. You can play offline.':'Could not save for offline play. Reload to try again.'));
+  const check=()=>navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});   // offline: keep the saved copy
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(()=>{check();return navigator.serviceWorker.ready}).then(()=>note('Saved. You can play offline. Version %VERSION%.')).catch(()=>note(navigator.serviceWorker.controller?'Saved. You can play offline. Version %VERSION%.':'Could not save for offline play. Reload to try again.'));
 }else note('This browser cannot save the game for offline play.');
 }
 </script>
 </body>''')
+s = s.replace('%VERSION%', str(VERSION))
 assert 'https://fonts' not in s and 'cdn.' not in s
 (root / 'index.html').write_text(s)
 (root / 'manifest.webmanifest').write_text(json.dumps({
