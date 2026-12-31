@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Sandline shooter</title>
 <meta name="claude:search" content="A single-player first-person shooter in the browser, in the style of Counter-Strike. The player picks one of three maps (desert town, container dock, snow village), buys guns, aims down sights with optional aim assist, and fights bots in five modes: bomb, defend, deathmatch, gun game and wave survival. 3D low-poly scene with radar, buy menu, recoil and keyboard, mouse or touch controls.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -88,6 +88,7 @@ fieldset input{position:absolute;opacity:0}
 #keys dt{font-weight:700;color:var(--sand)}#keys dd{margin:0}
 
 #touch button{position:absolute;border:2px solid #fff9;background:#08282c99;border-radius:50%;width:56px;height:56px;padding:0;font-size:15px;touch-action:none}
+#touch button.on{background:#f6dfb4;color:#08282c;text-shadow:none}
 #tFire{right:22px;bottom:150px;width:84px!important;height:84px!important;background:#b8521fcc!important}
 #stick{position:fixed;width:110px;height:110px;border:2px solid #fff8;border-radius:50%;margin:-55px;pointer-events:none}
 #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#fffa}
@@ -122,7 +123,7 @@ fieldset input{position:absolute;opacity:0}
     <button data-k="Space" style="right:22px;bottom:250px">Jump</button>
     <button data-k="swap" style="right:118px;bottom:192px">Swap</button>
     <button data-k="KeyE" style="right:92px;bottom:262px">Use</button>
-    <button data-k="aim" style="right:22px;bottom:320px">Aim</button>
+    <button id="tAim" data-k="aim" style="right:22px;bottom:320px">Aim</button>
     <button data-k="KeyB" style="left:14px;top:120px">Buy</button>
     <button data-k="KeyP" style="left:78px;top:120px">Pause</button>
   </div>
@@ -685,6 +686,9 @@ addEventListener('pointermove',e=>{if(stick?.id===e.pointerId){let x=(e.clientX-
   if(lk?.id===e.pointerId){look((e.clientX-lk.x)*2.4,(e.clientY-lk.y)*2.4);lk.x=e.clientX;lk.y=e.clientY}});
 const lift=e=>{if(stick?.id===e.pointerId){stick=null;show('stick',false)}if(lk?.id===e.pointerId)lk=null};addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 for(const b of document.querySelectorAll('#touch button')){const k=b.dataset.k;b.style.pointerEvents='auto';b.addEventListener('pointerdown',e=>{e.preventDefault();if(k!=='aim')keys[k]=true;if(k==='fire')keys.tap=true;press(k);if(k==='fire'&&!lk)lk={id:e.pointerId,x:e.clientX,y:e.clientY}});for(const n of['pointerup','pointercancel'])b.addEventListener(n,()=>{if(k!=='aim')keys[k]=false})}
+// iPhones zoom the page on a double tap or pinch. Cancel that at the touch level; the buy menu and main menu keep their taps and scrolling.
+for(const n of['touchstart','touchmove','touchend'])document.addEventListener(n,e=>{if(e.cancelable&&(e.touches.length>1||!e.target.closest?.('#menu,#buy')))e.preventDefault()},{passive:false});
+for(const n of['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(n,e=>e.preventDefault(),{passive:false});
 if(touch){$('bnote').textContent='Tap an item to buy it. Tap Buy to close.';$('keys').innerHTML='<dt>Left side</dt><dd>Drag to move</dd><dt>Right side</dt><dd>Drag to aim</dd><dt>Fire</dt><dd>Hold, drag to track</dd><dt>Use</dt><dd>Plant or defuse</dd>'}
 
 /* ---------- Simulation ---------- */
@@ -745,7 +749,7 @@ function hud(){const m=G.mode,n=bots.filter(b=>!b.dead).length,who=m==='defend'?
   text('sw',rounds()?G.win:m==='waves'?G.wave:m==='gun'?G.level+1:G.kills);text('sl',rounds()?G.loss:m==='waves'?G.kills:G.deaths);
   text('clock',G.state==='end'?'–':clockText(rounds()||G.state!=='live'?Math.max(0,Math.ceil(G.t)):G.el));$('clock').className=G.bomb?'bomb':'';
   text('left',rounds()?`${n} ${who}${n===1?'':'s'} left`:m==='waves'?G.state==='live'?`Wave ${Math.max(1,G.wave)}, ${left()} left`:'Next wave soon':m==='gun'?`Gun ${G.level+1} of ${LADDER.length}, ${(G.level===LADDER.length-1?1:2)-G.step} to go. Deaths ${G.deaths} of ${LIVES}`:`Kills ${G.kills} of ${DM_KILLS}. Deaths ${G.deaths} of ${LIVES}`);
-  text('hp',P.hp);text('ar',P.armor);text('cash',respawns()?'':'$'+G.money);const w=WEAP[P.cur],a=P.ammo[P.cur];text('wn',P.cur==='nade'?'Grenade':w.name);text('mag',P.cur==='nade'?P.nades:a?a.mag:'');text('res',P.rl>0?'reloading':a?'/ '+a.res:'');
+  $('tAim').classList.toggle('on',!!keys.aim);text('hp',P.hp);text('ar',P.armor);text('cash',respawns()?'':'$'+G.money);const w=WEAP[P.cur],a=P.ammo[P.cur];text('wn',P.cur==='nade'?'Grenade':w.name);text('mag',P.cur==='nade'?P.nades:a?a.mag:'');text('res',P.rl>0?'reloading':a?'/ '+a.res:'');
   show('buy',G.buy&&canBuy());show('msg',!G.buy);show('sub',!G.buy);if(G.buy&&!canBuy())G.buy=false;show('scope',P.scoped);show('cross',P.ads<.5&&!w?.scope&&P.hp>0);
   const s=5+(P.cur==='nade'?0:spreadNow()*innerHeight*.75);bars.forEach((e,i)=>{const h=i<2;e.style.cssText=h?`width:9px;height:2px;top:-1px;left:${i?s:-s-9}px`:`width:2px;height:9px;left:-1px;top:${i>2?s:-s-9}px`});
   const d=bots.find(b=>!b.dead&&b.defuse>0),site=siteHere(),def=m==='defend',p=G.plant?G.plant/(def?5:3):d?d.defuse/(def?3.2:5):0;show('prog',p>0);$('prog').firstChild.style.width=p*100+'%';

@@ -20,7 +20,7 @@ s = s[:i] + '''<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#08282c">''' + s[j:]
 swap('<style>\n', '<style>\n' + faces)
-swap('initial-scale=1"', 'initial-scale=1,viewport-fit=cover"')
+swap('user-scalable=no"', 'user-scalable=no,viewport-fit=cover"')
 swap('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js', 'three.min.js')
 swap('<button id="quit" hidden>Leave match</button>', '<button id="quit" hidden>Leave match</button>\n    <p id="saved" role="status"></p>')
 swap('</style>', '#saved{margin:10px 0 0;font-size:16px;min-height:1.4em}\n</style>')
