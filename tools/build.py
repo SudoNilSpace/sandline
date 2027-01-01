@@ -1,5 +1,5 @@
 """Build the offline app from tools/game.html. Run from anywhere: python3 tools/build.py"""
-VERSION = 6  # shown under the Play button; raise it with every release
+VERSION = 7  # shown under the Play button; raise it with every release
 import hashlib, json, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 s = (root / 'tools/game.html').read_text()

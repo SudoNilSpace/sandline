@@ -110,8 +110,10 @@ fieldset input{position:absolute;opacity:0}
     <button data-k="KeyR" style="right:118px;bottom:122px">Reload</button>
     <button data-k="Space" style="right:22px;bottom:250px">Jump</button>
     <button data-k="swap" style="right:118px;bottom:192px">Swap</button>
-    <button data-k="KeyE" style="right:92px;bottom:262px">Use</button>
+    <button data-k="KeyF" style="right:92px;bottom:262px">Use</button>
     <button id="tAim" data-k="aim" style="right:22px;bottom:320px">Aim</button>
+    <button id="tLL" data-k="leanL" aria-label="Lean left" style="left:14px;bottom:112px">Lean L</button>
+    <button id="tLR" data-k="leanR" aria-label="Lean right" style="left:78px;bottom:112px">Lean R</button>
     <button data-k="KeyB" style="left:14px;top:120px">Buy</button>
     <button data-k="KeyP" style="left:78px;top:120px">Pause</button>
   </div>
@@ -134,7 +136,7 @@ fieldset input{position:absolute;opacity:0}
     <fieldset id="assist"><legend>Aim assist</legend>
       <label><input type="radio" name="a" value="0" checked>Off</label><label><input type="radio" name="a" value="1">Light</label><label><input type="radio" name="a" value="2">Strong</label></fieldset>
     <label for="sens">Look sensitivity</label><input id="sens" type="range" min="0.3" max="3" step="0.1" value="1">
-    <dl id="keys"><dt>WASD</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim, fire</dd><dt>Shift</dt><dd>Walk quietly</dd><dt>Right click</dt><dd>Aim down sights</dd><dt>C</dt><dd>Crouch</dd><dt>R</dt><dd>Reload</dd><dt>Space</dt><dd>Jump</dd><dt>1 to 4</dt><dd>Weapons</dd><dt>E (hold)</dt><dd>Plant, defuse</dd><dt>B</dt><dd>Buy menu</dd></dl>
+    <dl id="keys"><dt>WASD</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim, fire</dd><dt>Shift</dt><dd>Walk quietly</dd><dt>Right click</dt><dd>Aim down sights</dd><dt>C</dt><dd>Crouch</dd><dt>R</dt><dd>Reload</dd><dt>Space</dt><dd>Jump</dd><dt>1 to 4</dt><dd>Weapons</dd><dt>Q, E</dt><dd>Lean</dd><dt>F (hold)</dt><dd>Plant, defuse</dd><dt>B</dt><dd>Buy menu</dd></dl>
   </section>
 </div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -515,13 +517,13 @@ function updBot(b,dt){
   const sw=sp>.3?Math.sin(b.walk)*.6:0;b.m.legs[0].rotation.x=sw;b.m.legs[1].rotation.x=-sw;
   g.position.set(b.p.x,b.defuse?-.3:0,b.p.z);g.rotation.y=b.yaw}
 function botShot(b,e,dist,D){b.m.f.visible=true;b.m.f.rotation.z=rnd(6);b.flash=.04;shotSound(WEAP.rifle,b.p);
-  const chance=D.acc*clamp(1.35-dist/45,.25,1.2)*(P.speed>4?.65+D.wit*.15:1)*(P.crouch?.85:1),hit=rnd()<chance;
+  const chance=D.acc*clamp(1.35-dist/45,.25,1.2)*(P.speed>4?.65+D.wit*.15:1)*(P.crouch?.85:1)*(sees(e,V(P.p.x,P.p.y+.7*P.eye,P.p.z))?1:.6),hit=rnd()<chance;
   const a=V(b.p.x-Math.sin(b.yaw)*1.2,1.32,b.p.z-Math.cos(b.yaw)*1.2),t=cam.position.clone();
   if(hit){t.y-=.15;hurt(D.dmg*(rnd()<D.hs?2.4:1)*rnd(.8,1.2),b)}else{t.x+=rnd(-1,1);t.y+=rnd(-.7,.5);t.z+=rnd(-1,1);const d=t.clone().sub(a).normalize(),w=rayWorld(a,d,80);t.copy(a).addScaledVector(d,w.t);if(w.n){hole(t,w.n);puff(t,dust,2,.07,1.2)}burst(5200,.06,.15,null,'highpass')}
   trace(a,t)}
 
 /* ---------- Player and game state ---------- */
-const P={p:V(),v:V(),yaw:0,pitch:0,hp:100,armor:0,eye:1.62,crouch:false,speed:0,cur:'pistol',prim:null,ammo:{},nades:0,cd:0,rl:0,draw:0,rp:0,ry:0,heat:0,kick:0,bob:0,ads:0,scoped:false,ground:true};
+const P={p:V(),v:V(),yaw:0,pitch:0,hp:100,armor:0,eye:1.62,crouch:false,speed:0,cur:'pistol',prim:null,ammo:{},nades:0,cd:0,rl:0,draw:0,rp:0,ry:0,heat:0,kick:0,bob:0,ads:0,lean:0,off:0,scoped:false,ground:true};
 const G={mode:'bomb',round:0,kills:0,deaths:0,level:0,step:0,wave:0,queue:0,re:0,safe:0,el:0,best:0,home:V(),result:null,target:0,state:'menu',paused:true,diff:1,win:0,loss:0,money:800,t:0,time:0,bomb:null,plant:0,streak:0,buy:false};
 const keys={},settings={sens:1,assist:0};let locked=false,noLock=false,hadLock=false;const touch=matchMedia('(pointer:coarse)').matches;
 const fill=k=>P.ammo[k]={mag:WEAP[k].mag,res:WEAP[k].res};
@@ -532,7 +534,7 @@ function equip(k){if(k==='nade'?!P.nades:k!=='knife'&&!P.ammo[k])return;P.cur=k;
 function startMatch(){loadMap(mapPick());G.mode=modePick();Object.assign(G,{win:0,loss:0,money:800,streak:0,kills:0,deaths:0,level:0,step:0,wave:0,queue:0,el:0,round:0,result:null});Object.assign(P,{prim:null,ammo:{},armor:0,nades:0,hp:0});$('feed').replaceChildren();startRound()}
 function clearField(){if(G.bomb){scene.remove(G.bomb.m);G.bomb=null}for(const n of nades)scene.remove(n.m);nades.length=0;holes.forEach(h=>scene.remove(h));holes.length=0}
 // Put the player on the map with full health and the gear the mode gives
-function enter(p,yaw){P.p.copy(p);P.v.set(0,0,0);Object.assign(P,{yaw,pitch:0,hp:100,rp:0,ry:0,heat:0,cd:0,crouch:false,eye:1.62,ads:0});G.re=0;G.home.copy(p);
+function enter(p,yaw){P.p.copy(p);P.v.set(0,0,0);Object.assign(P,{yaw,pitch:0,hp:100,rp:0,ry:0,heat:0,cd:0,crouch:false,eye:1.62,ads:0,lean:0,off:0});keys.lean=0;G.re=0;G.home.copy(p);
   if(G.mode==='gun')giveLevel();
   else{if(G.mode==='dm'){P.armor=100;P.nades=1}fill('pistol');if(P.prim)fill(P.prim);equip(P.prim||'pistol')}}
 function giveLevel(){const k=LADDER[G.level],w=WEAP[k];P.prim=w.slot===1?k:null;P.ammo={};P.nades=0;if(w.mag)fill(k);equip(k)}
@@ -643,7 +645,7 @@ function press(k){if(!playing())return;
   if(P.hp<=0)return;const n=/^Digit(\d)$/.exec(k)?.[1];
   if(n&&G.buy){if(SHOP[n-1])buy(SHOP[n-1]);return}
   if(n==='1'&&P.prim)equip(P.prim);if(n==='2')equip('pistol');if(n==='3')equip('knife');if(n==='4')equip('nade');
-  if(k==='KeyR')reload();if(k==='aim')keys.aim=!keys.aim;
+  if(k==='KeyR')reload();if(k==='aim')keys.aim=!keys.aim;if(k==='leanL')keys.lean=keys.lean===-1?0:-1;if(k==='leanR')keys.lean=keys.lean===1?0:1;
   if(k==='swap'){const l=[P.prim,P.ammo.pistol?'pistol':null,'knife',P.nades?'nade':null].filter(Boolean);equip(l[(l.indexOf(P.cur)+1)%l.length])}}
 addEventListener('keydown',e=>{if(!playing())return;if(/^(Space|Arrow|Tab|Digit|Key)/.test(e.code)&&!e.ctrlKey&&!e.metaKey)e.preventDefault();if(e.repeat)return;keys[e.code]=true;press(e.code);if(e.code==='Escape'&&noLock)pause()});
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -682,12 +684,17 @@ if(touch){$('bnote').textContent='Tap an item to buy it. Tap Buy to close.';$('k
 
 /* ---------- Simulation ---------- */
 let fired=false;
+// Lean: the head moves sideways and tilts while the body stays put, so you can peek round a corner. Walls stop the head.
+const LEAN=.6;
+function updLean(dt){const want=!P.ground||G.plant>0?0:clamp((keys.lean||0)+(keys.KeyE?1:0)-(keys.KeyQ?1:0),-1,1);P.lean+=(want-P.lean)*(1-Math.exp(-dt*13));if(Math.abs(P.lean)<.002)P.lean=0;
+  const g=Math.sign(P.lean);let o=Math.abs(P.lean)*LEAN;if(g)o=Math.min(o,Math.max(0,rayWorld(V(P.p.x,P.p.y+P.eye,P.p.z),V(Math.cos(P.yaw)*g,0,-Math.sin(P.yaw)*g),2).t-.2));P.off=o*g}
+function placeCam(){cam.position.set(P.p.x+Math.cos(P.yaw)*P.off,P.p.y+P.eye-Math.abs(P.off)*.15,P.p.z-Math.sin(P.yaw)*P.off)}
 function updPlayer(dt){
-  if(P.hp<=0){P.eye+=(.25-P.eye)*Math.min(1,dt*6);return}
+  if(P.hp<=0){P.eye+=(.25-P.eye)*Math.min(1,dt*6);P.lean=P.off=0;return}
   const frozen=G.state==='buy'||G.plant>0;let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
   if(stick){f=-stick.dy;s=stick.dx}P.yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2;
   P.crouch=!!keys.KeyC||G.plant>0;const l=Math.max(1,Math.hypot(f,s)),w=WEAP[P.cur]||{move:1};
-  const v=frozen?0:6*w.move*(P.crouch?.42:keys.ShiftLeft||keys.ShiftRight?.5:1)*(1-P.ads*(P.scoped?.5:.35));f*=v/l;s*=v/l;
+  const v=frozen?0:6*w.move*(P.crouch?.42:keys.ShiftLeft||keys.ShiftRight?.5:1)*(1-P.ads*(P.scoped?.5:.35))*(1-Math.abs(P.lean)*.3);f*=v/l;s*=v/l;
   const sn=Math.sin(P.yaw),cs=Math.cos(P.yaw),tx=-sn*f+cs*s,tz=-cs*f-sn*s,a=1-Math.exp(-dt*(P.ground?12:2.5));
   P.v.x+=(tx-P.v.x)*a;P.v.z+=(tz-P.v.z)*a;
   if(keys.Space&&P.ground&&!frozen){P.v.y=6.9;P.ground=false}
@@ -695,7 +702,7 @@ function updPlayer(dt){
   if(P.p.y<=fl){if(P.v.y<-5)burst(400,.1,.4);P.p.y=fl;P.v.y=0;P.ground=true}else if(P.p.y>fl+.02)P.ground=false;
   P.speed=Math.hypot(P.v.x,P.v.z);P.eye+=((P.crouch?1.0:1.62)-P.eye)*Math.min(1,dt*12);
   if(P.ground&&P.speed>.5){const o=Math.floor(P.bob/Math.PI);P.bob+=P.speed*dt*1.75;if(Math.floor(P.bob/Math.PI)!==o&&P.speed>3.6){burst(600,.07,.22);hear(13)}}
-  P.cd-=dt;P.draw=Math.max(0,P.draw-dt);
+  updLean(dt);P.cd-=dt;P.draw=Math.max(0,P.draw-dt);
   const aim=keys.aim&&PARTS[P.cur].s&&P.rl<=0&&!P.draw&&!G.buy&&!G.plant&&!(w.scope&&P.cd>.3);   // the sniper drops out of the scope to work the bolt
   P.ads=clamp(P.ads+(aim?dt:-dt)/(w.scope?.2:.14),0,1);P.scoped=!!w.scope&&P.ads>.95;
   if(P.rl>0&&(P.rl-=dt)<=0){const A=P.ammo[P.cur],n=Math.min(WEAP[P.cur].mag-A.mag,A.res);A.mag+=n;A.res-=n}
@@ -704,10 +711,10 @@ function updPlayer(dt){
   if(keys.fire&&G.buy&&G.state==='live')G.buy=false;
   // planting
   const site=siteHere(),def=G.mode==='defend',can=G.state==='live'&&P.ground&&P.p.y<.1&&(def?G.bomb&&P.p.distanceTo(G.bomb.p)<2.2:G.mode==='bomb'&&site&&!G.bomb);
-  if(keys.KeyE&&can){G.plant+=dt;if(Math.floor(G.plant*5)!==Math.floor((G.plant-dt)*5))tone(1400,.04,.12);if(G.plant>(def?5:3)){G.plant=0;def?finish(true,'Bomb defused'):plantBomb(site)}}else G.plant=0}
+  if(keys.KeyF&&can){G.plant+=dt;if(Math.floor(G.plant*5)!==Math.floor((G.plant-dt)*5))tone(1400,.04,.12);if(G.plant>(def?5:3)){G.plant=0;def?finish(true,'Bomb defused'):plantBomb(site)}}else G.plant=0}
 function update(dt){G.time+=dt;
   updPlayer(dt);
-  cam.position.set(P.p.x,P.p.y+P.eye,P.p.z);updAssist(dt);
+  placeCam();updAssist(dt);
   for(const b of bots)updBot(b,dt);updNades(dt);
   G.t-=dt;G.safe=Math.max(0,G.safe-dt);if(G.state==='live')G.el+=dt;
   if(G.re>0&&G.state==='live'&&(G.re-=dt)<=0){const p=awayFrom(bots.filter(b=>!b.dead).map(b=>b.p),32);enter(p,Math.atan2(p.x,p.z));G.safe=2;keys.fire=false}
@@ -738,11 +745,11 @@ function hud(){const m=G.mode,n=bots.filter(b=>!b.dead).length,who=m==='defend'?
   text('sw',rounds()?G.win:m==='waves'?G.wave:m==='gun'?G.level+1:G.kills);text('sl',rounds()?G.loss:m==='waves'?G.kills:G.deaths);
   text('clock',G.state==='end'?'–':clockText(rounds()||G.state!=='live'?Math.max(0,Math.ceil(G.t)):G.el));$('clock').className=G.bomb?'bomb':'';
   text('left',rounds()?`${n} ${who}${n===1?'':'s'} left`:m==='waves'?G.state==='live'?`Wave ${Math.max(1,G.wave)}, ${left()} left`:'Next wave soon':m==='gun'?`Gun ${G.level+1} of ${LADDER.length}, ${(G.level===LADDER.length-1?1:2)-G.step} to go. Deaths ${G.deaths} of ${LIVES}`:`Kills ${G.kills} of ${DM_KILLS}. Deaths ${G.deaths} of ${LIVES}`);
-  $('tAim').classList.toggle('on',!!keys.aim);text('hp',P.hp);text('ar',P.armor);text('cash',respawns()?'':'$'+G.money);const w=WEAP[P.cur],a=P.ammo[P.cur];text('wn',P.cur==='nade'?'Grenade':w.name);text('mag',P.cur==='nade'?P.nades:a?a.mag:'');text('res',P.rl>0?'reloading':a?'/ '+a.res:'');
+  $('tAim').classList.toggle('on',!!keys.aim);$('tLL').classList.toggle('on',keys.lean===-1);$('tLR').classList.toggle('on',keys.lean===1);text('hp',P.hp);text('ar',P.armor);text('cash',respawns()?'':'$'+G.money);const w=WEAP[P.cur],a=P.ammo[P.cur];text('wn',P.cur==='nade'?'Grenade':w.name);text('mag',P.cur==='nade'?P.nades:a?a.mag:'');text('res',P.rl>0?'reloading':a?'/ '+a.res:'');
   show('buy',G.buy&&canBuy());show('msg',!G.buy);show('sub',!G.buy);if(G.buy&&!canBuy())G.buy=false;show('scope',P.scoped);show('cross',P.ads<.5&&!w?.scope&&P.hp>0);
   const s=5+(P.cur==='nade'?0:spreadNow()*innerHeight*.75);bars.forEach((e,i)=>{const h=i<2;e.style.cssText=h?`width:9px;height:2px;top:-1px;left:${i?s:-s-9}px`:`width:2px;height:9px;left:-1px;top:${i>2?s:-s-9}px`});
   const d=bots.find(b=>!b.dead&&b.defuse>0),site=siteHere(),def=m==='defend',p=G.plant?G.plant/(def?5:3):d?d.defuse/(def?3.2:5):0;show('prog',p>0);$('prog').firstChild.style.width=p*100+'%';
-  text('hint',G.state!=='live'?'':G.plant?(def?'Defusing the bomb':'Planting the bomb'):d?(def?`${d.name} is planting at ${siteAt(d.p)||'the site'}`:`${d.name} is defusing the bomb`):P.hp<=0?'':def&&G.bomb&&P.p.distanceTo(G.bomb.p)<2.2?`Hold ${touch?'Use':'E'} to defuse`:m==='bomb'&&site&&!G.bomb?`Hold ${touch?'Use':'E'} to plant the bomb`:G.safe>0?'Protected until you fire':'');radar()}
+  text('hint',G.state!=='live'?'':G.plant?(def?'Defusing the bomb':'Planting the bomb'):d?(def?`${d.name} is planting at ${siteAt(d.p)||'the site'}`:`${d.name} is defusing the bomb`):P.hp<=0?'':def&&G.bomb&&P.p.distanceTo(G.bomb.p)<2.2?`Hold ${touch?'Use':'F'} to defuse`:m==='bomb'&&site&&!G.bomb?`Hold ${touch?'Use':'F'} to plant the bomb`:G.safe>0?'Protected until you fire':'');radar()}
 
 /* ---------- Frame loop ---------- */
 let sw=0,sh=0;
@@ -750,7 +757,7 @@ function size(){const w=innerWidth,h=innerHeight;sw=w;sh=h;renderer.setSize(w,h,
 addEventListener('resize',size);size();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())pause()});
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let prev=0;
-function pose(dt){cam.position.set(P.p.x,P.p.y+P.eye,P.p.z);cam.rotation.set(clamp(P.pitch+P.rp,-1.55,1.55),P.yaw+P.ry,P.hp<=0?.5:0);
+function pose(dt){placeCam();cam.rotation.set(clamp(P.pitch+P.rp,-1.55,1.55),P.yaw+P.ry,P.hp<=0?.5:-P.lean*.23);
   const ads=P.ads*P.ads*(3-2*P.ads),fov=P.scoped?18:74-ads*(WEAP[P.cur]?.scope?14:24);if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
   const g=vms[P.cur],b=P.ground?Math.min(1,P.speed/6):0,low=Math.max(P.draw/.35,P.rl>0?Math.min(1,P.rl*3,(WEAP[P.cur].reload-P.rl)*4):0),kn=P.cur==='knife'||P.cur==='nade';
   const x=vmCam.aspect<.8?.1:.17;
